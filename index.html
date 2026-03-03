@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Hand Nebula</title>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4/hands.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils@0.3/camera_utils.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils@0.3/drawing_utils.js"></script>
+
+<style>
+body {margin:0; overflow:hidden; background:black;}
+video {display:none;}
+canvas {position:absolute; top:0; left:0;}
+</style>
+</head>
+
+<body>
+
+<video id="video" autoplay playsinline></video>
+<canvas id="overlay"></canvas>
+
+<script>
+// THREE SCENE
+const scene = new THREE.Scene();
+const camera3D = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+const renderer = new THREE.WebGLRenderer({alpha:true});
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+camera3D.position.z = 5;
+
+const geometry = new THREE.SphereGeometry(3,128,128);
+const material = new THREE.MeshBasicMaterial({color:0x8844ff, wireframe:true});
+const nebula = new THREE.Mesh(geometry, material);
+scene.add(nebula);
+
+function animate(){
+  requestAnimationFrame(animate);
+  nebula.rotation.y += 0.01;
+  renderer.render(scene, camera3D);
+}
+animate();
+
+// MEDIAPIPE
+const video = document.getElementById('video');
+const canvas = document.getElementById('overlay');
+const ctx = canvas.getContext('2d');
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+const hands = new Hands({
+  locateFile: file =>
+    `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4/${file}`
+});
+
+hands.setOptions({
+  maxNumHands:1,
+  minDetectionConfidence:0.6,
+  minTrackingConfidence:0.6
+});
+
+hands.onResults(results=>{
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  if(results.multiHandLandmarks?.length){
+    const lm = results.multiHandLandmarks[0];
+    drawConnectors(ctx, lm, HAND_CONNECTIONS);
+    drawLandmarks(ctx, lm);
+
+    const index = lm[8];
+    nebula.rotation.x = (index.y - 0.5) * 4;
+    nebula.rotation.y = (index.x - 0.5) * 4;
+  }
+});
+
+const cam = new Camera(video,{
+  onFrame: async ()=>{
+    await hands.send({image: video});
+  },
+  width:640,
+  height:480
+});
+cam.start();
+</script>
+
+</body>
+</html>
+    
